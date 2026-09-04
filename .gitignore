@@ -1,0 +1,46 @@
+# Private contest and order records (root PDFs contain personal information)
+/*.pdf
+/private/
+
+# Raw contest source assets (keep local; publish optimized, metadata-clean copies)
+/*.doc
+/Photos/
+
+# Local scratch files
+/tmp/
+*.log
+
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials*.json
+secrets*.json
+
+# Editors and operating systems
+.idea/
+.vscode/*.local.json
+.DS_Store
+Thumbs.db
+
+# Embedded and application build outputs
+build/
+dist/
+out/
+.pio/
+*.o
+*.obj
+*.a
+*.elf
+*.hex
+*.bin
+*.map
+
+# Language caches
+__pycache__/
+*.py[cod]
+node_modules/
+.pytest_cache/
+.coverage
