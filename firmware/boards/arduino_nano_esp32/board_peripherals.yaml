@@ -1,0 +1,3 @@
+version: 1.0.0
+# No external peripherals are required for the first Web/Agent boot.
+peripherals: []

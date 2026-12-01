@@ -1,0 +1,1 @@
+{"name":"nano-claw-shared-ui","private":true,"type":"module","scripts":{"build":"node build.mjs","test":"node --test test/*.test.mjs","check":"node --check build.mjs && node --check transport.js && node --check sw.js"}}

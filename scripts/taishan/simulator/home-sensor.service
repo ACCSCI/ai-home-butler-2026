@@ -1,0 +1,13 @@
+[Unit]
+Description=Simulated temperature sensor collector
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 %h/home-devices/device_service.py collector --data-dir %h/.local/share/home-devices
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+UMask=0077
+
+[Install]
+WantedBy=default.target

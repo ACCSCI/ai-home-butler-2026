@@ -1,0 +1,3 @@
+version: 1.0.0
+# Nano has a discrete RGB LED, not the DevKitC WS2812 on GPIO38.
+devices: []

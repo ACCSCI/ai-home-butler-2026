@@ -1,0 +1,16 @@
+[Unit]
+Description=Simulated household device HTTP service
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/home-devices
+EnvironmentFile=%h/.config/home-devices/environment
+ExecStart=/usr/bin/python3 %h/home-devices/device_service.py server --data-dir %h/.local/share/home-devices --config %h/.config/home-devices/config.json
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+UMask=0077
+
+[Install]
+WantedBy=default.target

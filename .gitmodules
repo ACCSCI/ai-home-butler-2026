@@ -1,0 +1,3 @@
+[submodule "firmware/esp-claw"]
+	path = firmware/esp-claw
+	url = https://github.com/espressif/esp-claw.git

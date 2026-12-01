@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>MAX32666FTHR 接线图</title>
+<style>
+  :root{
+    --bg:#0a1120; --panel:#101a2d; --panel2:#0d1526; --line:#1e2d47;
+    --text:#e8eefc; --dim:#8fa3c4; --cyan:#38bdf8; --amber:#fbbf24;
+    --green:#34d399; --rose:#fb7185; --violet:#a78bfa; --pad:#2b3d5c;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{background:var(--bg);}
+  body{
+    width:1680px;height:1180px;position:relative;overflow:hidden;
+    font-family:"Microsoft YaHei UI","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;
+    color:var(--text);-webkit-font-smoothing:antialiased;
+  }
+  .title{position:absolute;left:40px;top:34px;}
+  .title h1{font-size:42px;letter-spacing:.5px;font-weight:800;}
+  .title h1 span{color:var(--cyan);}
+  .title p{margin-top:10px;font-size:17px;color:var(--dim);}
+  .legend{position:absolute;right:40px;top:44px;display:flex;gap:22px;font-size:14px;color:var(--dim);align-items:center;}
+  .legend i{display:inline-block;width:26px;height:5px;border-radius:3px;margin-right:8px;vertical-align:middle;}
+
+  .panel{position:absolute;background:linear-gradient(180deg,rgba(23,36,58,.75),rgba(14,22,38,.92));
+    border:1px solid var(--line);border-radius:20px;}
+  .panel .tag{position:absolute;left:26px;top:-16px;background:var(--bg);padding:0 12px;font-size:15px;
+    color:var(--dim);letter-spacing:2px;}
+
+  .board{position:absolute;border-radius:14px;border:1px solid #2b3f60;
+    background:linear-gradient(160deg,#16243a,#0f1a2c);box-shadow:0 10px 30px rgba(0,0,0,.35) inset,0 2px 0 rgba(255,255,255,.04) inset;}
+  .board .name{position:absolute;left:16px;top:13px;font-size:19px;font-weight:700;letter-spacing:.3px;}
+  .board .sub{position:absolute;left:16px;top:42px;font-size:13px;color:var(--dim);}
+
+  .pad{position:absolute;background:var(--pad);border:1px solid #3d5f8a;border-radius:3px;}
+  .pin{position:absolute;font-size:12.5px;color:var(--dim);white-space:nowrap;}
+
+  .chip{position:absolute;background:#0c141f;border:1px solid #22344f;border-radius:6px;}
+
+  .label{position:absolute;font-size:13.5px;color:var(--dim);white-space:nowrap;}
+
+  .card{position:absolute;background:linear-gradient(180deg,rgba(22,34,54,.9),rgba(13,20,34,.95));
+    border:1px solid var(--line);border-radius:18px;}
+  .card h3{font-size:19px;padding:20px 24px 12px;letter-spacing:.5px;}
+  .card ul{list-style:none;padding:0 24px;}
+  .card li{font-size:15.5px;line-height:1.85;color:#cbd8ee;padding-left:22px;position:relative;}
+  .card li:before{content:"";position:absolute;left:2px;top:12px;width:7px;height:7px;border-radius:50%;background:var(--cyan);}
+  .card li.warn:before{background:var(--rose);}
+  .card li.ok:before{background:var(--green);}
+  code{font-family:"Cascadia Code",Consolas,monospace;font-size:14px;background:#07101c;border:1px solid #1c2c44;
+    border-radius:6px;padding:2px 7px;color:#a5e3ff;}
+  .arrowhead{fill:currentColor;}
+</style>
+</head>
+<body>
+
+<div class="title">
+  <h1>MAX32666FTHR <span>接线图</span></h1>
+  <p>两块板各用各的 USB 供电 · 只连 3 根数据线 · 全程 3.3 V</p>
+</div>
+
+<div class="legend">
+  <span><i style="background:#fbbf24"></i>Nano → MAX</span>
+  <span><i style="background:#34d399"></i>MAX → Nano</span>
+  <span><i style="background:#8fa3c4"></i>GND</span>
+  <span><i style="background:#fb7185"></i>禁止 3V3</span>
+</div>
+
+<!-- ======================= 左：调试器 ======================= -->
+<div class="panel" style="left:30px;top:150px;width:790px;height:600px;">
+  <div class="tag">① 先接调试器（这一步单独做）</div>
+
+  <!-- PC -->
+  <div class="board" style="left:40px;top:60px;width:180px;height:104px;">
+    <div class="name" style="font-size:16px;">电脑 USB</div>
+    <div class="sub" style="top:38px;">Windows 会多出<br>DAPLINK 盘 + COM 口</div>
+  </div>
+
+  <!-- PICO -->
+  <div class="board" style="left:40px;top:250px;width:180px;height:130px;">
+    <div class="name" style="font-size:16px;">MAX32625PICO</div>
+    <div class="sub" style="top:38px;">调试器<br>U 盘大小 · 10 针口</div>
+    <div class="chip" style="left:18px;bottom:14px;width:34px;height:16px;border-radius:3px;background:#22344f;"></div>
+    <div class="label" style="left:58px;bottom:13px;">USB-C/Micro</div>
+  </div>
+
+  <!-- FTHR 大板 -->
+  <div class="board" style="left:420px;top:70px;width:330px;height:450px;">
+    <div class="name">MAX32666FTHR#</div>
+    <div class="sub">Cortex-M4F · 96 MHz · 1MB Flash</div>
+
+    <!-- SWD 头 -->
+    <div class="label" style="left:14px;top:186px;color:var(--cyan);">SWD/DEBUG</div>
+    <div id="swd" style="position:absolute;left:6px;top:206px;width:44px;height:24px;"></div>
+
+    <!-- RGB LED -->
+    <div style="position:absolute;right:36px;top:86px;width:22px;height:22px;border-radius:50%;
+      background:radial-gradient(circle at 35% 35%,#7ef0c0,#1a8f6a);box-shadow:0 0 16px rgba(52,211,153,.55);"></div>
+    <div class="label" style="right:14px;top:118px;">RGB LED</div>
+
+    <!-- 按键 -->
+    <div style="position:absolute;right:34px;top:150px;width:30px;height:22px;border-radius:5px;
+      background:linear-gradient(180deg,#3b4d6b,#243449);border:1px solid #4a6288;"></div>
+    <div class="label" style="right:14px;top:178px;">按键 KEY</div>
+
+    <!-- microSD -->
+    <div style="position:absolute;right:26px;bottom:96px;width:56px;height:34px;border-radius:4px;
+      background:#0b1420;border:1px solid #2a3f5e;"></div>
+    <div class="label" style="right:14px;bottom:72px;">microSD</div>
+
+    <!-- JH3 左排针 -->
+    <div class="label" style="left:12px;top:286px;color:var(--violet);">JH3</div>
+    <div id="jh3L" style="position:absolute;left:8px;top:312px;width:16px;height:120px;"></div>
+
+    <!-- 板载 Micro-USB -->
+    <div style="position:absolute;left:120px;bottom:14px;width:56px;height:16px;border-radius:3px;background:#22344f;"></div>
+    <div class="label" style="left:150px;bottom:6px;color:#fbbf24;font-size:12px;background:#1b2740;border:1px solid #4a5f83;border-radius:4px;padding:2px 6px;">Micro-USB（必须插：供电 + 烧录）</div>
+
+    <div class="label" style="left:14px;top:436px;color:#6b7f9e;font-size:12.5px;">板子丝印：MAX32666FTHR</div>
+  </div>
+
+  <!-- USB 线 PC→PICO -->
+  <svg width="800" height="620" style="position:absolute;left:0;top:0;pointer-events:none;">
+    <path d="M130 164 L130 250" stroke="#8fa3c4" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <text x="146" y="212" font-size="13" fill="#8fa3c4" font-family="Microsoft YaHei">USB</text>
+
+    <!-- 排线 PICO → FTHR SWD -->
+    <path d="M220 315 L330 315 L330 288 L420 288" stroke="#38bdf8" stroke-width="6" fill="none"
+      stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="0"/>
+    <circle cx="220" cy="315" r="5" fill="#38bdf8"/>
+    <circle cx="420" cy="288" r="5" fill="#38bdf8"/>
+    <text x="232" y="352" font-size="14" fill="#38bdf8" font-family="Microsoft YaHei">10 针排线（套件里那根）</text>
+  </svg>
+</div>
+
+<!-- ======================= 右：三根线 ======================= -->
+<div class="panel" style="left:850px;top:150px;width:800px;height:600px;">
+  <div class="tag">② 再接 Nano（三根线，两端都断电后接）</div>
+
+  <!-- Nano -->
+  <div class="board" style="left:50px;top:120px;width:200px;height:400px;">
+    <div class="name" style="font-size:17px;">Nano ESP32</div>
+    <div class="sub" style="top:40px;">USB-C 供电</div>
+    <!-- 引脚 -->
+    <div class="pin" style="right:12px;top:131px;color:var(--amber);text-align:right;">D1 <b>TX</b></div>
+    <div class="pin" style="right:12px;top:201px;color:var(--green);text-align:right;">D0 <b>RX</b></div>
+    <div class="pin" style="right:12px;top:271px;color:#8fa3c4;text-align:right;">GND</div>
+    <div class="chip" style="left:56px;top:60px;width:88px;height:88px;border-radius:8px;"></div>
+    <div class="label" style="left:52px;top:158px;">ESP32-S3</div>
+    <div class="label" style="left:20px;bottom:20px;color:#6b7f9e;">已焊排针</div>
+  </div>
+
+  <!-- MAX -->
+  <div class="board" style="left:500px;top:100px;width:250px;height:440px;">
+    <div class="name" style="font-size:17px;">MAX32666FTHR</div>
+    <div class="sub" style="top:40px;">JH3 排针 · 3.3 V</div>
+    <div class="pin" style="left:14px;top:151px;color:var(--amber);">Pin 3 · P0_10 <b>RX</b></div>
+    <div class="pin" style="left:14px;top:221px;color:var(--green);">Pin 2 · P0_9 <b>TX</b></div>
+    <div class="pin" style="left:14px;top:291px;color:#8fa3c4;">Pin 1 · GND</div>
+    <div class="chip" style="right:22px;top:70px;width:70px;height:70px;border-radius:8px;"></div>
+    <div class="label" style="right:16px;top:148px;">MAX32666</div>
+    <div class="label" style="left:16px;bottom:18px;color:#6b7f9e;">JH3 = 两侧那排针</div>
+  </div>
+
+  <!-- 三根线 -->
+  <svg width="800" height="600" style="position:absolute;left:0;top:0;pointer-events:none;">
+    <!-- TX -->
+    <path d="M250 260 L500 260" stroke="#fbbf24" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <polygon points="486,252 502,260 486,268" fill="#fbbf24"/>
+    <text x="296" y="246" font-size="13" fill="#fbbf24" font-family="Microsoft YaHei">Nano 发 → MAX 收</text>
+
+    <!-- RX -->
+    <path d="M500 330 L250 330" stroke="#34d399" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <polygon points="264,322 248,330 264,338" fill="#34d399"/>
+    <text x="296" y="316" font-size="13" fill="#34d399" font-family="Microsoft YaHei">MAX 发 → Nano 收</text>
+
+    <!-- GND -->
+    <path d="M250 400 L500 400" stroke="#8fa3c4" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <text x="296" y="386" font-size="13" fill="#8fa3c4" font-family="Microsoft YaHei">共地（必接）</text>
+
+    <!-- 3V3 禁止 -->
+    <g opacity=".95">
+      <path d="M250 486 L500 486" stroke="#fb7185" stroke-width="4" stroke-dasharray="9 8" fill="none"/>
+      <circle cx="300" cy="486" r="17" fill="#0a1120" stroke="#fb7185" stroke-width="3"/>
+      <path d="M292 478 L308 494 M308 478 L292 494" stroke="#fb7185" stroke-width="3.4"/>
+      <text x="330" y="470" font-size="13.5" fill="#fb7185" font-family="Microsoft YaHei">3V3 千万别接</text>
+    </g>
+  </svg>
+</div>
+
+<!-- ======================= 底部三张卡 ======================= -->
+<div class="card" style="left:30px;top:790px;width:530px;height:340px;">
+  <h3>接好后应该看到</h3>
+  <ul>
+    <li class="ok">资源管理器里多出一个 <b>DAPLINK</b> 盘</li>
+    <li class="ok">把 MAX 板自己的 Micro-USB 插上（供电），板上电源灯亮</li>
+    <li class="ok">设备管理器多一个 COM 口（板子的 printf 走这里，115200）</li>
+    <li class="ok"><code>pyocd flash -t max32666 build/max32666.elf</code> 能写进去</li>
+    <li class="ok">串口看到打印，RGB LED 轮转</li>
+    <li style="color:#7f93b3;padding-left:22px;">报 No ACK？99% 是 MAX 板没供电</li>
+  </ul>
+</div>
+
+<div class="card" style="left:580px;top:790px;width:490px;height:340px;">
+  <h3>四条铁律</h3>
+  <ul>
+    <li class="warn">先只有调试器，<b>点亮之后</b>再接 Nano</li>
+    <li class="warn">MAX 板<b>自己的 Micro-USB 也必须插</b>，不插供电 SWD 就通不了</li>
+    <li class="warn">TX/RX 交叉接，别顺手接成 TX-TX</li>
+    <li class="warn">GND 必须共地，否则数据全是乱码</li>
+    <li class="warn">两块板 3.3V 输出永不互连</li>
+    <li>各自插自己的 USB，不互相供电</li>
+  </ul>
+</div>
+
+<div class="card" style="left:1090px;top:790px;width:560px;height:340px;">
+  <h3>软件：一条命令</h3>
+  <ul>
+    <li><code>cd firmware\max32666 &amp;&amp; make</code></li>
+    <li><code>pyocd pack install MAX32665</code>（一次）</li>
+    <li><code>pyocd flash -t MAX32665 -e chip build\max32666.elf</code></li>
+    <li>串口：<b>COM16</b> 115200 8N1（板子 printf）</li>
+    <li style="color:#7f93b3;">内建的 <code>-t max32666</code> 会栈溢出，别用</li>
+    <li style="color:#7f93b3;">板上 LED 名：LED_RED / LED_BLUE / LED_GREEN</li>
+  </ul>
+</div>
+
+</body>
+<script>
+  function grid(el, cols, rows, w, h, gapX, gapY) {
+    for (var r = 0; r < rows; r++) {
+      for (var c = 0; c < cols; c++) {
+        var d = document.createElement('div');
+        d.className = 'pad';
+        d.style.left = (c * (w + gapX)) + 'px';
+        d.style.top = (r * (h + gapY)) + 'px';
+        d.style.width = w + 'px';
+        d.style.height = h + 'px';
+        el.appendChild(d);
+      }
+    }
+  }
+  function column(el, n, w, h, gap) {
+    for (var i = 0; i < n; i++) {
+      var d = document.createElement('div');
+      d.className = 'pad';
+      d.style.top = (i * (h + gap)) + 'px';
+      d.style.width = w + 'px';
+      d.style.height = h + 'px';
+      el.appendChild(d);
+    }
+  }
+  grid(document.getElementById('swd'), 5, 2, 8, 8, 1, 4);
+  column(document.getElementById('jh3L'), 6, 16, 14, 6);
+</script>
+
+</html>

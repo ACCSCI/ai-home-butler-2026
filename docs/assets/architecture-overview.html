@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>AI 家庭设备管家 · 系统框图</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #0b1220; }
+  body { width: 1680px; height: 1180px; overflow: hidden; }
+  svg { display: block; }
+  text { font-family: "Microsoft YaHei", "Segoe UI", system-ui, sans-serif; }
+</style>
+</head>
+<body>
+<svg width="1680" height="1180" viewBox="0 0 1680 1180" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#8fa8c8"/>
+    </marker>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1220"/>
+      <stop offset="1" stop-color="#0f1a2e"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="0" y="0" width="1680" height="1180" fill="url(#bg)"/>
+
+  <text x="60" y="72" fill="#e8eefc" font-size="34" font-weight="700">AI 家庭设备管家 · 系统框图</text>
+  <text x="60" y="106" fill="#8fa8c8" font-size="17">Nano ESP32 跑完整 Agent，MAX32666FTHR 管实体交互；公网走 Cloudflare 中继，局域网直连</text>
+  <text x="1620" y="72" fill="#5f7391" font-size="15" text-anchor="end">2026-12-01</text>
+  <text x="1620" y="98" fill="#5f7391" font-size="15" text-anchor="end">docs/assets/architecture-overview.html</text>
+
+  <!-- 用户侧 -->
+  <rect x="60" y="200" width="320" height="520" rx="16" fill="#101a2b" stroke="#2a3f5f" stroke-width="1.5"/>
+  <rect x="60" y="200" width="320" height="46" rx="16" fill="#16233a"/>
+  <text x="84" y="231" fill="#9dc0ff" font-size="20" font-weight="600">用户侧</text>
+
+  <rect x="84" y="270" width="272" height="86" rx="10" fill="#0d1626" stroke="#24344f"/>
+  <text x="102" y="302" fill="#e8eefc" font-size="16">手机浏览器 · 局域网</text>
+  <text x="102" y="330" fill="#7f96b8" font-size="14">https://192.168.x.x/</text>
+
+  <rect x="84" y="372" width="272" height="86" rx="10" fill="#0d1626" stroke="#24344f"/>
+  <text x="102" y="404" fill="#e8eefc" font-size="16">手机浏览器 · 公网</text>
+  <text x="102" y="432" fill="#7f96b8" font-size="14">relay.accsci.top</text>
+
+  <rect x="84" y="474" width="272" height="86" rx="10" fill="#0d1626" stroke="#24344f"/>
+  <text x="102" y="506" fill="#e8eefc" font-size="16">安卓离线 PWA</text>
+  <text x="102" y="534" fill="#7f96b8" font-size="14">加密 BLE 近场控制</text>
+
+  <text x="84" y="600" fill="#9dc0ff" font-size="15">不需要常驻电脑 / 服务器</text>
+  <text x="84" y="626" fill="#7f96b8" font-size="14">板载 Agent 自己联网调模型、</text>
+  <text x="84" y="648" fill="#7f96b8" font-size="14">自己做设备发现与控制。</text>
+  <text x="84" y="686" fill="#5f7391" font-size="13">电脑只用于开发、烧录和</text>
+  <text x="84" y="704" fill="#5f7391" font-size="13">本地所有者配置。</text>
+
+  <!-- 局域网设备 -->
+  <rect x="1120" y="690" width="500" height="230" rx="16" fill="#0d1826" stroke="#1d4d5c" stroke-width="1.5"/>
+  <rect x="1120" y="690" width="500" height="46" rx="16" fill="#0f2430"/>
+  <text x="1144" y="721" fill="#7fe3f5" font-size="20" font-weight="600">家庭局域网设备</text>
+  <text x="1144" y="770" fill="#cfe6ec" font-size="16">NAS · SSH 管理</text>
+  <text x="1144" y="800" fill="#cfe6ec" font-size="16">路由器 / 防火墙 · SSH</text>
+  <text x="1144" y="830" fill="#cfe6ec" font-size="16">Home Assistant · HTTP</text>
+  <text x="1144" y="860" fill="#cfe6ec" font-size="16">摄像头 / 其他 HTTP 设备</text>
+  <text x="1144" y="894" fill="#6e8fa0" font-size="13">凭据只存家庭侧；发现走 22/80/443</text>
+
+  <!-- Nano -->
+  <rect x="440" y="360" width="600" height="440" rx="18" fill="#0e1f18" stroke="#2c6b45" stroke-width="2"/>
+  <rect x="440" y="360" width="600" height="48" rx="18" fill="#12291d"/>
+  <text x="466" y="393" fill="#8ef0b0" font-size="21" font-weight="700">Arduino Nano ESP32 · edge_agent</text>
+
+  <rect x="466" y="426" width="548" height="60" rx="10" fill="#0b1712" stroke="#264d36"/>
+  <text x="484" y="452" fill="#d8f5e3" font-size="16">http_server :443 · HTTPS · owner 登录 · CSRF</text>
+  <text x="484" y="474" fill="#6f967f" font-size="13">板载 UI 与公网 UI 是同一份构建产物</text>
+
+  <rect x="466" y="496" width="548" height="60" rx="10" fill="#0b1712" stroke="#264d36"/>
+  <text x="484" y="522" fill="#d8f5e3" font-size="16">claw_core · Agent 循环 · 工具调用 · 会话</text>
+  <text x="484" y="544" fill="#6f967f" font-size="13">模型在云端，工具在板上执行</text>
+
+  <rect x="466" y="566" width="548" height="60" rx="10" fill="#0b1712" stroke="#264d36"/>
+  <text x="484" y="592" fill="#d8f5e3" font-size="16">capabilities · cap_lan / cap_ssh / cap_http_request</text>
+  <text x="484" y="614" fill="#6f967f" font-size="13">… cap_max（UART 桥） · cap_lua · cap_scheduler</text>
+
+  <rect x="466" y="636" width="548" height="60" rx="10" fill="#0b1712" stroke="#264d36"/>
+  <text x="484" y="662" fill="#d8f5e3" font-size="16">FATFS 记忆 / 技能 · NVS 配置 · BLE 近场</text>
+  <text x="484" y="684" fill="#6f967f" font-size="13">记忆索引坏了会自动降级，不擦除存储</text>
+
+  <rect x="466" y="706" width="548" height="60" rx="10" fill="#0b1712" stroke="#264d36"/>
+  <text x="484" y="732" fill="#d8f5e3" font-size="16">relay_client · 出站 WSS 长连接（自动重连）</text>
+  <text x="484" y="754" fill="#6f967f" font-size="13">板子主动连出，不需要端口映射 / 公网 IP</text>
+
+  <!-- MAX -->
+  <rect x="440" y="880" width="600" height="230" rx="18" fill="#241a0c" stroke="#7a5a1e" stroke-width="2"/>
+  <rect x="440" y="880" width="600" height="48" rx="18" fill="#2e2210"/>
+  <text x="466" y="913" fill="#ffd28a" font-size="21" font-weight="700">MAX32666FTHR · 硬件协处理器</text>
+  <text x="466" y="962" fill="#f3e3c6" font-size="16">RGB 状态灯：红 / 蓝 / 绿 + 吸引态三色轮转</text>
+  <text x="466" y="996" fill="#f3e3c6" font-size="16">SW1 实体审批：短按批准 · 长按 ≥1.2 s 拒绝</text>
+  <text x="466" y="1030" fill="#f3e3c6" font-size="16">看门狗：3 s 收不到 Nano 帧 → 红灯闪</text>
+  <text x="466" y="1070" fill="#a98a53" font-size="13">Cortex-M4F · 1 MB Flash · 独立供电，Nano 挂了仍能报警</text>
+
+  <!-- 云端 -->
+  <rect x="1120" y="140" width="500" height="380" rx="16" fill="#160f2a" stroke="#4c2f7a" stroke-width="1.5"/>
+  <rect x="1120" y="140" width="500" height="46" rx="16" fill="#1d1436"/>
+  <text x="1144" y="171" fill="#d7b8ff" font-size="20" font-weight="600">Cloudflare 边缘 · relay.accsci.top</text>
+
+  <rect x="1144" y="206" width="452" height="88" rx="10" fill="#120d22" stroke="#3a2a5c"/>
+  <text x="1162" y="234" fill="#efe6ff" font-size="16">Worker · 静态前端 + /api/* 转发</text>
+  <text x="1162" y="258" fill="#8d7bb0" font-size="13">无会话跳 /login；邮箱验证码登录</text>
+  <text x="1162" y="280" fill="#8d7bb0" font-size="13">浏览器只登一次，Basic 由 Worker 代填</text>
+
+  <rect x="1144" y="306" width="452" height="88" rx="10" fill="#120d22" stroke="#3a2a5c"/>
+  <text x="1162" y="334" fill="#efe6ff" font-size="16">Durable Object · 设备长连接</text>
+  <text x="1162" y="358" fill="#8d7bb0" font-size="13">req / res 帧、/ws/webim 双向桥、配额账本</text>
+  <text x="1162" y="380" fill="#8d7bb0" font-size="13">只挑最新 socket，避免发到死连接</text>
+
+  <rect x="1144" y="406" width="452" height="88" rx="10" fill="#120d22" stroke="#3a2a5c"/>
+  <text x="1162" y="434" fill="#efe6ff" font-size="16">D1 + Email · BetterAuth</text>
+  <text x="1162" y="458" fill="#8d7bb0" font-size="13">验证码 10 分钟、3 次尝试、白名单邮箱</text>
+  <text x="1162" y="480" fill="#8d7bb0" font-size="13">访问码作为兜底通道保留</text>
+
+  <!-- 大模型 -->
+  <rect x="1120" y="556" width="500" height="92" rx="16" fill="#1c1020" stroke="#7a2f5c" stroke-width="1.5"/>
+  <text x="1144" y="590" fill="#ffb3d9" font-size="19" font-weight="600">云端大模型 API</text>
+  <text x="1144" y="618" fill="#c9a2b8" font-size="14">OpenAI 兼容 · deepseek-v4.1-flash</text>
+  <text x="1144" y="638" fill="#8a6b7d" font-size="13">只传对话与工具结果，不传设备凭据</text>
+
+  <!-- 箭头 -->
+  <path d="M 380 313 H 440" stroke="#8fa8c8" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+  <text x="386" y="303" fill="#9dc0ff" font-size="13">HTTPS 443</text>
+
+  <path d="M 380 515 H 440" stroke="#8fa8c8" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+  <text x="386" y="505" fill="#9dc0ff" font-size="13">BLE</text>
+
+  <path d="M 380 266 H 1080 V 320 H 1120" stroke="#b18cff" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+  <text x="620" y="252" fill="#c9a9ff" font-size="14">HTTPS 公网 · 登录 + 控制（手机在任何网络）</text>
+
+  <path d="M 1040 460 H 1120" stroke="#b18cff" stroke-width="3" fill="none" marker-end="url(#arrow)"/>
+  <text x="1080" y="448" fill="#c9a9ff" font-size="12.5" text-anchor="middle">WSS 长连接</text>
+
+  <path d="M 1040 600 H 1120" stroke="#ff9ccc" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+  <text x="1080" y="588" fill="#ffb3d9" font-size="12.5" text-anchor="middle">HTTPS API</text>
+
+  <path d="M 1040 790 H 1112" stroke="#7fe3f5" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+  <text x="1078" y="778" fill="#9bebf8" font-size="12.5" text-anchor="middle">SSH/HTTP</text>
+
+  <path d="M 740 800 V 880" stroke="#ffd28a" stroke-width="3" fill="none" marker-end="url(#arrow)"/>
+  <path d="M 766 880 V 800" stroke="#8ef0b0" stroke-width="2" fill="none" marker-end="url(#arrow)" opacity="0.6"/>
+  <text x="460" y="826" fill="#ffd28a" font-size="14">UART1 115200 · 协议 v2</text>
+  <text x="460" y="846" fill="#a98a53" font-size="13">A5 5A | type | len | payload | CRC16</text>
+
+
+  <!-- 页脚 -->
+  <line x1="60" y1="1140" x2="1620" y2="1140" stroke="#1d2b42" stroke-width="1"/>
+  <text x="60" y="1166" fill="#5f7391" font-size="14">实线箭头 = 主动发起的连接或数据流；断线重连、配额与链路看门狗都由板端 / 边缘各自兜住。</text>
+  <text x="1620" y="1166" fill="#5f7391" font-size="14" text-anchor="end">渲染：msedge --headless=new --screenshot</text>
+</svg>
+</body>
+</html>

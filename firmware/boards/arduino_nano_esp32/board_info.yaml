@@ -1,0 +1,5 @@
+board: arduino_nano_esp32
+chip: esp32s3
+version: 1.0.0
+description: "Arduino Nano ESP32 ABX00083 (NORA-W106, 16MB Flash, 8MB PSRAM)"
+manufacturer: "ARDUINO"

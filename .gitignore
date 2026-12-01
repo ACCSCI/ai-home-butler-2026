@@ -42,5 +42,19 @@ out/
 __pycache__/
 *.py[cod]
 node_modules/
+.wrangler/
 .pytest_cache/
 .coverage
+
+# Wrangler local secrets
+.dev.vars
+web/relay/.wrangler/
+
+# Local vendor SDKs: Analog Devices MSDK is cloned for building only, not repo source
+/vendor/
+
+# Agent tool transcripts and copied screenshots (large, machine-specific)
+/.codex-remote-attachments/
+
+# Generated reports and captures
+/output/

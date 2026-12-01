@@ -1,0 +1,4 @@
+{
+  "name": "Home device simulator",
+  "sensor_max_age_seconds": 15
+}
