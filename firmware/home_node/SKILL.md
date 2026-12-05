@@ -5,7 +5,8 @@
   "metadata": {
     "cap_groups": [
       "cap_http_request"
-    ]
+    ],
+    "manage_mode": "readonly"
   }
 }
 ---
