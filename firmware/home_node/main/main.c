@@ -7,7 +7,7 @@
 
 #include "cJSON.h"
 #include "driver/gpio.h"
-#include "driver/rmt_tx.h"
+#include "driver/ledc.h"
 #include "esp_event.h"
 #include "esp_http_server.h"
 #include "esp_log.h"
@@ -24,11 +24,10 @@
 
 static const char *TAG = "home_node";
 
-/* ESP32-S3-DevKitC-1 uses GPIO48 (v1.0) or GPIO38 (v1.1/clones) for the onboard WS2812. */
-#define LED_GPIO_A      48
-#define LED_GPIO_B      38
+/* 立创·ESP32S3R8N8 开发板：板载用户绿灯接在 GPIO48，低电平有效（灌电流），用 LEDC PWM 实现 0~100% 无级调光 */
+#define LED_GPIO        48
 #define BOOT_BTN_GPIO   0
-#define RMT_RES_HZ      10000000 /* 10 MHz => 1 tick = 0.1 us */
+#define LEDC_MAX_DUTY   1023
 
 typedef struct {
     SemaphoreHandle_t lock;
@@ -43,66 +42,37 @@ typedef struct {
 } home_state_t;
 
 static home_state_t s_state;
-static rmt_channel_handle_t s_led_ch_a;
-static rmt_channel_handle_t s_led_ch_b;
-static rmt_encoder_handle_t s_led_enc_a;
-static rmt_encoder_handle_t s_led_enc_b;
 
-static void ws2812_init(void)
+static void led_pwm_init(void)
 {
-    rmt_bytes_encoder_config_t enc_cfg = {
-        .bit0 = { .level0 = 1, .duration0 = 3, .level1 = 0, .duration1 = 9 },
-        .bit1 = { .level0 = 1, .duration0 = 9, .level1 = 0, .duration1 = 3 },
-        .flags.msb_first = 1,
+    ledc_timer_config_t timer_cfg = {
+        .speed_mode = LEDC_LOW_SPEED_MODE,
+        .duty_resolution = LEDC_TIMER_10_BIT,
+        .timer_num = LEDC_TIMER_0,
+        .freq_hz = 5000,
+        .clk_cfg = LEDC_AUTO_CLK,
     };
-    ESP_ERROR_CHECK(rmt_new_bytes_encoder(&enc_cfg, &s_led_enc_a));
-    ESP_ERROR_CHECK(rmt_new_bytes_encoder(&enc_cfg, &s_led_enc_b));
+    ESP_ERROR_CHECK(ledc_timer_config(&timer_cfg));
 
-    rmt_tx_channel_config_t ch_a = {
-        .clk_src = RMT_CLK_SRC_DEFAULT,
-        .gpio_num = LED_GPIO_A,
-        .mem_block_symbols = 64,
-        .resolution_hz = RMT_RES_HZ,
-        .trans_queue_depth = 2,
+    ledc_channel_config_t ch_cfg = {
+        .gpio_num = LED_GPIO,
+        .speed_mode = LEDC_LOW_SPEED_MODE,
+        .channel = LEDC_CHANNEL_0,
+        .intr_type = LEDC_INTR_DISABLE,
+        .timer_sel = LEDC_TIMER_0,
+        .duty = LEDC_MAX_DUTY, /* 高电平熄灭 */
+        .hpoint = 0,
     };
-    if (rmt_new_tx_channel(&ch_a, &s_led_ch_a) == ESP_OK) {
-        rmt_enable(s_led_ch_a);
-    }
-
-    rmt_tx_channel_config_t ch_b = {
-        .clk_src = RMT_CLK_SRC_DEFAULT,
-        .gpio_num = LED_GPIO_B,
-        .mem_block_symbols = 64,
-        .resolution_hz = RMT_RES_HZ,
-        .trans_queue_depth = 2,
-    };
-    if (rmt_new_tx_channel(&ch_b, &s_led_ch_b) == ESP_OK) {
-        rmt_enable(s_led_ch_b);
-    }
+    ESP_ERROR_CHECK(ledc_channel_config(&ch_cfg));
 }
 
 static void ws2812_apply_locked(void)
 {
-    uint8_t r = 0, g = 0, b = 0;
-    if (s_state.on && s_state.brightness > 0) {
-        uint32_t scale = s_state.brightness;
-        r = (uint8_t)((s_state.r * scale) / 100u);
-        g = (uint8_t)((s_state.g * scale) / 100u);
-        b = (uint8_t)((s_state.b * scale) / 100u);
-    }
-    uint8_t grb[3] = { g, r, b };
-    rmt_transmit_config_t tx_cfg = { .loop_count = 0 };
-
-    if (s_led_ch_a && s_led_enc_a) {
-        if (rmt_transmit(s_led_ch_a, s_led_enc_a, grb, sizeof(grb), &tx_cfg) == ESP_OK) {
-            rmt_tx_wait_all_done(s_led_ch_a, 200);
-        }
-    }
-    if (s_led_ch_b && s_led_enc_b) {
-        if (rmt_transmit(s_led_ch_b, s_led_enc_b, grb, sizeof(grb), &tx_cfg) == ESP_OK) {
-            rmt_tx_wait_all_done(s_led_ch_b, 200);
-        }
-    }
+    uint32_t pct = (s_state.on && s_state.brightness > 0) ? s_state.brightness : 0u;
+    /* 低电平点亮：pct=100 -> duty=0；pct=0 -> duty=1023 */
+    uint32_t duty = LEDC_MAX_DUTY - ((pct * LEDC_MAX_DUTY) / 100u);
+    ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, duty);
+    ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0);
 }
 
 static bool apply_named_color(const char *name, uint8_t *r, uint8_t *g, uint8_t *b)
@@ -380,7 +350,7 @@ void app_main(void)
     s_state.b = 110;
     strlcpy(s_state.scene, "warm", sizeof(s_state.scene));
 
-    ws2812_init();
+    led_pwm_init();
     xSemaphoreTake(s_state.lock, portMAX_DELAY);
     ws2812_apply_locked();
     xSemaphoreGive(s_state.lock);
