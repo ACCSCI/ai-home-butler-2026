@@ -1,6 +1,13 @@
 ---
-name: smart_home
-description: Control the ESP32-S3 smart home living room RGB light over LAN HTTP (turn on/off, toggle, brightness, colors, and lighting scenes). Use whenever the user asks to control the smart home light, living room light, lamp, brightness, color, or scene.
+{
+  "name": "smart_home",
+  "description": "Control the ESP32-S3 smart home living room RGB light over LAN HTTP (turn on/off, toggle, brightness, colors, and lighting scenes). Use whenever the user asks to control the smart home light, living room light, lamp, brightness, color, or scene.",
+  "metadata": {
+    "cap_groups": [
+      "cap_http_request"
+    ]
+  }
+}
 ---
 
 # Smart Home Light Control (ESP32-S3 Node)
