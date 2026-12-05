@@ -19,7 +19,7 @@
  *   *    everything else              forwarded to the device (default DEFAULT_DEVICE)
  */
 
-import { createAuth, sessionEmail } from './auth.js';
+import { createAuth, sessionInfo } from './auth.js';
 import { loginPage } from './loginpage.js';
 
 const DEFAULT_DAILY_LIMIT = 4000;
@@ -29,7 +29,7 @@ const PROXY_TIMEOUT_MS = 25000;
 const BRIDGE_OPEN_TIMEOUT_MS = 8000;
 const MAX_BODY = 512 * 1024;
 const COOKIE = 'nrelay_auth';
-const COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
+const COOKIE_MAX_AGE = 60 * 60 * 24 * 30;
 
 function json(status, body) {
   return new Response(JSON.stringify(body), {
@@ -80,23 +80,48 @@ function readCookie(request, name) {
   return '';
 }
 
-async function authorized(request, env) {
-  if (request.headers.get('Authorization') === `Bearer ${env.OWNER_TOKEN}`) return true;
-
-  // better-auth session for the one allow-listed mailbox
-  const email = await sessionEmail(env, request);
-  if (email && (!env.ALLOWED_EMAIL || email.toLowerCase() === String(env.ALLOWED_EMAIL).toLowerCase())) {
-    return true;
+async function authorize(request, env, url) {
+  if (request.headers.get('Authorization') === `Bearer ${env.OWNER_TOKEN}`) {
+    return { ok: true, email: null, setCookies: [] };
   }
 
-  // access-key fallback (kept so a mail outage cannot lock the owner out)
+  // better-auth session for the one allow-listed mailbox (with rolling refresh)
+  const { email, setCookies } = await sessionInfo(env, request);
+  if (email && (!env.ALLOWED_EMAIL || email.toLowerCase() === String(env.ALLOWED_EMAIL).toLowerCase())) {
+    return { ok: true, email, setCookies };
+  }
+
+  // access-key fallback (with 30-day rolling cookie refresh)
   const expected = await sessionToken(env);
-  if (!expected) return false;
+  if (!expected) return { ok: false, email: null, setCookies: [] };
   const got = readCookie(request, COOKIE);
-  if (!got || got.length !== expected.length) return false;
+  if (!got || got.length !== expected.length) return { ok: false, email: null, setCookies: [] };
   let diff = 0;
   for (let i = 0; i < got.length; i++) diff |= got.charCodeAt(i) ^ expected.charCodeAt(i);
-  return diff === 0;
+  if (diff !== 0) return { ok: false, email: null, setCookies: [] };
+  const secure = url && url.protocol === 'https:' ? ' Secure;' : '';
+  return {
+    ok: true,
+    email: null,
+    setCookies: [`${COOKIE}=${expected}; Path=/; HttpOnly;${secure} SameSite=Lax; Max-Age=${COOKIE_MAX_AGE}`],
+  };
+}
+
+async function authorized(request, env) {
+  return (await authorize(request, env)).ok;
+}
+
+function withSetCookies(response, setCookies) {
+  if (!setCookies || setCookies.length === 0 || response.status === 101 || response.webSocket) {
+    return response;
+  }
+  const headers = new Headers(response.headers);
+  for (const c of setCookies) headers.append('Set-Cookie', c);
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
 }
 
 function tooMany() {
@@ -200,7 +225,8 @@ export default {
     }
 
     // ---- everything below needs a session ----
-    if (!(await authorized(request, env))) {
+    const authResult = await authorize(request, env, url);
+    if (!authResult.ok) {
       const wantsHtml = (request.headers.get('Accept') || '').includes('text/html');
       if (wantsHtml) return Response.redirect(`${url.origin}/login`, 302);
       return json(401, { error: 'relay_auth_required', login: `${url.origin}/login` });
@@ -208,29 +234,26 @@ export default {
 
     if (url.pathname === '/__relay/info') {
       const stub = env.DEVICE.get(env.DEVICE.idFromName(`${defaultDevice(env)}:${DO_NAMESPACE_VERSION}`));
-      return stub.fetch(new Request(new URL('/info', url), request));
+      const infoRes = await stub.fetch(new Request(new URL('/info', url), request));
+      const data = await infoRes.json().catch(() => null);
+      if (data && typeof data === 'object') {
+        return withSetCookies(json(infoRes.status, { ...data, email: authResult.email || null }), authResult.setCookies);
+      }
+      return withSetCookies(infoRes, authResult.setCookies);
     }
 
     // API calls travel to the board; everything else is the UI itself, served
     // by the Worker. The board's own pages are gzipped in a way Cloudflare
     // cannot relay byte-for-byte, so the public front end lives at the edge.
     if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/ws/')) {
-      return env.DEVICE.get(env.DEVICE.idFromName(`${defaultDevice(env)}:${DO_NAMESPACE_VERSION}`)).fetch(request);
+      const res = await env.DEVICE.get(env.DEVICE.idFromName(`${defaultDevice(env)}:${DO_NAMESPACE_VERSION}`)).fetch(request);
+      return withSetCookies(res, authResult.setCookies);
     }
 
     if (env.ASSETS) {
       const assetResponse = await env.ASSETS.fetch(request);
       if (assetResponse.status !== 404) {
-        const ct = assetResponse.headers.get('content-type') || '';
-        if (request.method !== 'GET' || !ct.includes('text/html')) return assetResponse;
-        // The board's UI has no sign-out control of its own; the edge adds one.
-        const email = await sessionEmail(env, request);
-        const html = (await assetResponse.text()).replace('</body>', `${logoutBadge(email)}</body>`);
-        const headers = new Headers(assetResponse.headers);
-        headers.delete('content-length');
-        headers.delete('etag');
-        headers.set('cache-control', 'no-store');
-        return new Response(html, { status: assetResponse.status, headers });
+        return withSetCookies(assetResponse, authResult.setCookies);
       }
     }
     return json(404, { error: 'not_found' });

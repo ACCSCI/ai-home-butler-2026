@@ -13,7 +13,7 @@ Nano 的 Wi-Fi manager 已加入独立于 LLM 的恢复模块：获取 IP 后保
 - 更新后 Nano 正常连接家庭 Wi-Fi，192.168.10.108。
 - 通过现有 Wi-Fi CLI 将首选临时设为测试热点；热点未能稳定提供服务，板端返回 NO_AP_FOUND（201）。
 - 板子无需模型调用，自动选择历史候选 2/2 并重新获得家庭网络地址。日志记录断线约 68.6 秒、选择历史约 78.6 秒、轮询确认在线约 81.3 秒（均为设备启动后的时刻）。这是失败候选回退测试，不是两个可用网络完整切换测试。
-- 保存的首选随后恢复为 CMCC-505。密码、API 配置及 SSH 凭据未写入报告；测试脚本不保存包含密码的串口命令回显。
+- 保存的首选随后恢复为 <HOME_WIFI_SSID>。密码、API 配置及 SSH 凭据未写入报告；测试脚本不保存包含密码的串口命令回显。
 - Windows 热点测试引发用户报告电脑无法上网，因此停止使用电脑热点。热点已关闭，原 Auto 频段已恢复；电脑外网 HTTP 200、WLAN Internet 状态确认，Nano 仍连接家庭 Wi-Fi。
 
 Windows 热点异常原因未定位，不能断言是无线干扰。没有禁用 Mihomo、Tailscale、虚拟网卡或修改它们的设置。
@@ -24,9 +24,9 @@ Windows 热点异常原因未定位，不能断言是无线干扰。没有禁用
 
 手机热点 ACCSCI 接入成功，Nano 获得 172.31.184.66，历史数量为 2。硬件复位后日志显示 `Loaded 2 successful networks`，随后串口再次确认连接 ACCSCI、相同 IP、历史数量 2，证明该轮历史跨重启保留。
 
-用户关闭手机热点后，测试程序只读取状态，不下发切换命令。设备日志显示选择历史候选 2/2，随后恢复到 CMCC-505、192.168.10.108，历史仍为 2 条，真实掉线自动回退通过。初次脚本把异步连接事件与较早的 0.0.0.0 状态混合判断，已修正为从同一 CMD_WIFI 状态行解析连接/IP，并再次确认有效地址；不以脚本轮询耗时冒充从用户关闭热点算起的恢复耗时。
+用户关闭手机热点后，测试程序只读取状态，不下发切换命令。设备日志显示选择历史候选 2/2，随后恢复到 <HOME_WIFI_SSID>、192.168.10.108，历史仍为 2 条，真实掉线自动回退通过。初次脚本把异步连接事件与较早的 0.0.0.0 状态混合判断，已修正为从同一 CMD_WIFI 状态行解析连接/IP，并再次确认有效地址；不以脚本轮询耗时冒充从用户关闭热点算起的恢复耗时。
 
-自动回退验证完成后，显式恢复首选为 CMCC-505，保留 ACCSCI 历史；板载 Web HTTP 200，直接 SSH 返回主机名 minishark、退出码 0，主机指纹验证通过。该 SSH 回归由测试程序触发，不是模型重测。证据位于 `private/phone-wifi-connect.json`、`private/phone-wifi-reboot.log`、`private/phone-wifi-fallback.json`、`private/phone-wifi-restore.json`。
+自动回退验证完成后，显式恢复首选为 <HOME_WIFI_SSID>，保留 ACCSCI 历史；板载 Web HTTP 200，直接 SSH 返回主机名 minishark、退出码 0，主机指纹验证通过。该 SSH 回归由测试程序触发，不是模型重测。证据位于 `private/phone-wifi-connect.json`、`private/phone-wifi-reboot.log`、`private/phone-wifi-fallback.json`、`private/phone-wifi-restore.json`。
 
 - 尚待验证反向回退（家庭 Wi-Fi 掉线转手机）、多轮退避、DHCP 卡住、历史满容量及损坏恢复。
 - 互联网/DNS/模型服务健康检查不在本次恢复条件内。

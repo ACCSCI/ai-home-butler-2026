@@ -192,7 +192,7 @@ with board.connect_serial('COM3') as conn:
         assert fixture()['marker'] not in json.dumps(r)
         report['memory_deletion_persisted']=True
         text=board.transact(conn,'wifi_history',2)
-        assert 'active=1 ssid=CMCC-505' in text
+        assert 'active=1 ssid=<HOME_WIFI_SSID>' in text
         report['home_reconnected']=True
         import requests
         owner=json.loads((PRIVATE/'web-security-owner.json').read_text())
@@ -210,7 +210,7 @@ with board.connect_serial('COM3') as conn:
         assert report['deliberate_disconnect_ignored']
         text=board.transact(conn,'wifi_history forget acceptance-no-such-network',2)
         assert 'ESP_ERR_NOT_FOUND' in text;report['forget_missing_checked']=True
-        text=board.transact(conn,'wifi_history forget CMCC-505',2)
+        text=board.transact(conn,'wifi_history forget <HOME_WIFI_SSID>',2)
         assert 'ESP_ERR_INVALID_STATE' in text;report['active_delete_denied']=True
 (PRIVATE/('four-stage-'+args.action+'.json')).write_text(json.dumps(report,indent=2),encoding='utf-8')
 print(json.dumps(report,ensure_ascii=False),flush=True)

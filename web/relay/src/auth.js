@@ -21,7 +21,7 @@ export function createAuth(env) {
     trustedOrigins: [RELAY_ORIGIN],
     emailAndPassword: { enabled: false },
     session: {
-      expiresIn: 60 * 60 * 24 * 7,
+      expiresIn: 60 * 60 * 24 * 30,
       updateAge: 60 * 60 * 24,
     },
     plugins: [
@@ -49,14 +49,32 @@ export function createAuth(env) {
   });
 }
 
-/** Returns the signed-in email, or null. */
-export async function sessionEmail(env, request) {
-  if (!env.AUTH_DB) return null;
+/** Returns { email, setCookies } from better-auth, forwarding any rolling cookie refresh. */
+export async function sessionInfo(env, request) {
+  if (!env.AUTH_DB) return { email: null, setCookies: [] };
   try {
     const auth = createAuth(env);
-    const session = await auth.api.getSession({ headers: request.headers });
-    return session && session.user ? session.user.email : null;
+    const res = await auth.api.getSession({ headers: request.headers, returnHeaders: true });
+    const session = res && res.response ? res.response : res;
+    const email = session && session.user ? session.user.email : null;
+    const hdrs = res && res.headers;
+    let setCookies = [];
+    if (hdrs) {
+      if (typeof hdrs.getSetCookie === 'function') {
+        setCookies = hdrs.getSetCookie();
+      } else {
+        const sc = hdrs.get('set-cookie');
+        if (sc) setCookies = [sc];
+      }
+    }
+    return { email, setCookies };
   } catch {
-    return null;
+    return { email: null, setCookies: [] };
   }
+}
+
+/** Returns the signed-in email, or null. */
+export async function sessionEmail(env, request) {
+  const info = await sessionInfo(env, request);
+  return info.email;
 }

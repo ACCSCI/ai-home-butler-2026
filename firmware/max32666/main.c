@@ -58,30 +58,28 @@
 #define FRAME_TYPE_APPROVAL_RESP 0x11u
 #define FRAME_TYPE_LED_SET 0x20u
 #define FRAME_TYPE_LED_ACK 0x21u
+#define FRAME_TYPE_ESTOP 0x30u
 #define FRAME_MAX_PAYLOAD 40u
 
 #define HEARTBEAT_PERIOD_MS 1000u
 #define PRINT_PERIOD_MS 5000u
 #define LINK_TIMEOUT_MS 3000u
-#define BTN_LONG_PRESS_MS 1200u
+#define BTN_ESTOP_HOLD_MS 600u
 #define BTN_DEBOUNCE_MS 30u
-#define APPROVAL_TEXT_MAX 32u
-#define APPROVAL_MAX_TTL_S 120u
 
-/* 审批结果 */
-#define APPR_TIMEOUT 0u
-#define APPR_APPROVED 1u
-#define APPR_DENIED 2u
-#define APPR_BUSY 3u
+/* Nano 系统状态 */
+#define SYS_STATE_IDLE 0u
+#define SYS_STATE_BUSY 1u
+#define SYS_STATE_PROBLEM 2u
 
 /* 显示模式 */
 enum {
     DISP_ATTRACT = 0, /* 还没连过 Nano：三色轮转，证明板子活着 */
-    DISP_LINK_OK,     /* 链路正常：绿灯常亮 */
-    DISP_APPROVAL,    /* 等待人工确认：蓝灯闪 */
-    DISP_APPROVED,    /* 刚批准：绿灯闪一下 */
-    DISP_DENIED,      /* 刚拒绝/超时：红灯闪一下 */
-    DISP_LINK_LOST    /* 链路丢失：红灯闪 */
+    DISP_IDLE,        /* 空闲在线：绿灯常亮 */
+    DISP_BUSY,        /* Agent 忙碌中：蓝灯闪烁 */
+    DISP_PROBLEM,     /* 异常/故障：红灯快闪 */
+    DISP_LINK_LOST,   /* 链路丢失：红灯闪烁 */
+    DISP_ESTOP        /* 刚触发物理急停：紫红提示 1.2s */
 };
 
 /* ---------- 状态 ---------- */
@@ -93,6 +91,7 @@ static const uint8_t g_led_bits[3] = { 0x01u, 0x02u, 0x04u };
 static int g_disp;
 static uint32_t g_disp_until;
 static uint32_t g_last_blink;
+static uint8_t g_sys_state = SYS_STATE_IDLE;
 
 static int g_seen_nano;
 static uint32_t g_last_nano_ms;
@@ -104,11 +103,7 @@ static uint32_t g_btn_change_ms;
 static uint32_t g_btn_press_ms;
 static uint32_t g_btn_sim_until; /* 控制台模拟按住到什么时候 */
 
-static int g_appr_active;
-static uint8_t g_appr_id;
-static uint8_t g_appr_ttl_s;
-static uint32_t g_appr_start_ms;
-static char g_appr_text[APPROVAL_TEXT_MAX + 1u];
+static int g_estop_count;
 
 /* 解析状态机 */
 static uint8_t g_rx_buf[FRAME_MAX_PAYLOAD];
@@ -184,13 +179,28 @@ static void disp_set(int mode, uint32_t duration_ms)
     g_last_blink = 0; /* 立刻刷新一次 */
 }
 
+static int disp_for_sys_state(uint8_t state)
+{
+    if (!g_link_ok) {
+        return DISP_LINK_LOST;
+    }
+    switch (state) {
+    case SYS_STATE_BUSY:
+        return DISP_BUSY;
+    case SYS_STATE_PROBLEM:
+        return DISP_PROBLEM;
+    default:
+        return DISP_IDLE;
+    }
+}
+
 static void disp_tick(uint32_t now)
 {
     int blink_phase = (int)((now / 250u) & 1u);
+    int slow_phase = (int)((now / 400u) & 1u);
 
-    if ((g_disp == DISP_APPROVED || g_disp == DISP_DENIED || g_disp == DISP_ATTRACT) &&
-        g_disp_until && now >= g_disp_until) {
-        g_disp = g_link_ok ? DISP_LINK_OK : DISP_LINK_LOST;
+    if (g_disp == DISP_ESTOP && g_disp_until && now >= g_disp_until) {
+        g_disp = disp_for_sys_state(g_sys_state);
         g_disp_until = 0;
     }
 
@@ -203,91 +213,41 @@ static void disp_tick(uint32_t now)
             g_last_blink = now;
         }
         break;
-    case DISP_LINK_OK:
+    case DISP_IDLE:
         leds_set(g_led_bits[LED_GREEN]);
         break;
-    case DISP_APPROVAL:
-        leds_set(blink_phase ? g_led_bits[LED_BLUE] : 0u);
+    case DISP_BUSY:
+        leds_set(slow_phase ? g_led_bits[LED_BLUE] : 0u);
         break;
-    case DISP_APPROVED:
-        leds_set(g_led_bits[LED_GREEN] | g_led_bits[LED_BLUE]);
-        break;
-    case DISP_DENIED:
-        leds_set(g_led_bits[LED_RED]);
+    case DISP_PROBLEM:
+        leds_set(blink_phase ? g_led_bits[LED_RED] : 0u);
         break;
     case DISP_LINK_LOST:
         leds_set(blink_phase ? g_led_bits[LED_RED] : 0u);
+        break;
+    case DISP_ESTOP:
+        leds_set(g_led_bits[LED_RED] | g_led_bits[LED_BLUE]);
         break;
     default:
         break;
     }
 }
 
-/* ---------- 审批 ---------- */
+/* ---------- 急停与按键 ---------- */
 
-static void approval_resolve(uint8_t result, uint32_t waited_ms)
+static void trigger_estop(void)
 {
-    uint8_t p[4];
-    uint8_t id = g_appr_id;
-
-    g_appr_active = 0;
-    p[0] = id;
-    p[1] = result;
-    p[2] = (uint8_t)(waited_ms & 0xFFu);
-    p[3] = (uint8_t)((waited_ms >> 8) & 0xFFu);
-    send_frame(FRAME_TYPE_APPROVAL_RESP, p, sizeof(p));
-
-    printf("[MAX32666] approval #%u result=%s waited=%lums\n", (unsigned int)id,
-           result == APPR_APPROVED ? "approved"
-                                   : (result == APPR_DENIED ? "denied" : (result == APPR_TIMEOUT ? "timeout" : "busy")),
-           (unsigned long)waited_ms);
-
-    if (result == APPR_APPROVED) {
-        disp_set(DISP_APPROVED, 600u);
-    } else if (result == APPR_DENIED || result == APPR_TIMEOUT) {
-        disp_set(DISP_DENIED, 600u);
-    }
+    uint8_t reason = 1;
+    g_estop_count++;
+    send_frame(FRAME_TYPE_ESTOP, &reason, 1);
+    disp_set(DISP_ESTOP, 1200u);
+    printf("[MAX32666] ESTOP triggered (#%d)\n", g_estop_count);
 }
-
-static void approval_start(uint8_t id, uint8_t ttl_s, const char *text)
-{
-    if (g_appr_active) {
-        /* 忙：立即回 busy，不动当前这条 */
-        uint8_t p[4] = { id, APPR_BUSY, 0u, 0u };
-        send_frame(FRAME_TYPE_APPROVAL_RESP, p, sizeof(p));
-        printf("[MAX32666] approval #%u rejected: busy\n", (unsigned int)id);
-        return;
-    }
-
-    g_appr_active = 1;
-    g_appr_id = id;
-    g_appr_ttl_s = (ttl_s == 0u || ttl_s > APPROVAL_MAX_TTL_S) ? APPROVAL_MAX_TTL_S : ttl_s;
-    g_appr_start_ms = g_uptime_ms;
-    strncpy(g_appr_text, text, APPROVAL_TEXT_MAX);
-    g_appr_text[APPROVAL_TEXT_MAX] = '\0';
-
-    disp_set(DISP_APPROVAL, 0u);
-    printf("[MAX32666] approval #%u ttl=%us \"%s\"\n", (unsigned int)id,
-           (unsigned int)g_appr_ttl_s, g_appr_text);
-}
-
-static void approval_tick(uint32_t now)
-{
-    if (!g_appr_active) {
-        return;
-    }
-    if ((now - g_appr_start_ms) >= (uint32_t)g_appr_ttl_s * 1000u) {
-        approval_resolve(APPR_TIMEOUT, now - g_appr_start_ms);
-    }
-}
-
-/* ---------- 按键 ---------- */
 
 static void button_tick(uint32_t now)
 {
-    int raw = PB_Get(0) ? 1 : 0; /* PB 驱动的极性已经在 PB_Get 里处理：1 = 按下 */
+    int raw = PB_Get(0) ? 1 : 0;
 
-    /* 控制台可以用 y/n 模拟一次短按/长按，用来在没有板子按键参与时自测 */
     if (g_btn_sim_until && (int32_t)(g_uptime_ms - g_btn_sim_until) < 0) {
         raw = 1;
     }
@@ -309,10 +269,8 @@ static void button_tick(uint32_t now)
         uint32_t held = now - g_btn_press_ms;
         g_btn_pressed = 0;
         printf("[MAX32666] button up (%lums)\n", (unsigned long)held);
-        if (g_appr_active) {
-            /* 短按批准，长按拒绝 */
-            approval_resolve(held >= BTN_LONG_PRESS_MS ? APPR_DENIED : APPR_APPROVED,
-                             now - g_appr_start_ms);
+        if (held >= BTN_ESTOP_HOLD_MS) {
+            trigger_estop();
         }
     }
 }
@@ -330,42 +288,23 @@ static void handle_frame(uint8_t type, const uint8_t *p, uint8_t len)
     if (!g_link_ok) {
         g_link_ok = 1;
         if (g_disp == DISP_LINK_LOST || g_disp == DISP_ATTRACT) {
-            disp_set(DISP_LINK_OK, 0u);
+            disp_set(disp_for_sys_state(g_sys_state), 0u);
         }
     }
 
     switch (type) {
     case FRAME_TYPE_NANO_PING:
+        if (len >= 2 && p[1] <= SYS_STATE_PROBLEM) {
+            g_sys_state = p[1];
+            if (g_disp != DISP_ESTOP) {
+                int target = disp_for_sys_state(g_sys_state);
+                if (g_disp != target) {
+                    disp_set(target, 0u);
+                }
+            }
+        }
         if (len >= 1) {
             send_frame(FRAME_TYPE_NANO_PONG, p, 1);
-        }
-        break;
-    case FRAME_TYPE_LED_SET:
-        if (len >= 2 && p[0] <= 2) {
-            if (p[1]) {
-                leds_set(g_leds | g_led_bits[p[0]]);
-            } else {
-                leds_set(g_leds & (uint8_t)~g_led_bits[p[0]]);
-            }
-            {
-                uint8_t ok = 1;
-                send_frame(FRAME_TYPE_LED_ACK, &ok, 1);
-            }
-        }
-        break;
-    case FRAME_TYPE_APPROVAL_REQ:
-        if (len >= 3) {
-            uint8_t id = p[0];
-            uint8_t ttl = p[1];
-            uint8_t tl = p[2];
-            char text[APPROVAL_TEXT_MAX + 1u];
-
-            if (tl > APPROVAL_TEXT_MAX || (uint8_t)(3u + tl) > len) {
-                tl = (uint8_t)(len - 3u > APPROVAL_TEXT_MAX ? APPROVAL_TEXT_MAX : len - 3u);
-            }
-            memcpy(text, &p[3], tl);
-            text[tl] = '\0';
-            approval_start(id, ttl, text);
         }
         break;
     default:
@@ -430,7 +369,7 @@ static void rx_byte(uint8_t b)
 
 static void console_help(void)
 {
-    printf("[MAX32666] console: a=模拟审批  y=模拟短按(批准)  n=模拟长按(拒绝)  h=模拟Nano心跳  l=切绿灯  s=状态  ?=帮助\n");
+    printf("[MAX32666] console: h=模拟Nano心跳  e=物理急停  s=状态  ?=帮助\n");
 }
 
 static void console_cmd(char c)
@@ -438,10 +377,6 @@ static void console_cmd(char c)
     switch (c) {
     case '?':
         console_help();
-        break;
-    case 'a':
-        printf("[MAX32666] SIM: fake approval request\n");
-        approval_start(0x80u, 15u, "simulated: open the door?");
         break;
     case 'h':
         printf("[MAX32666] SIM: fake nano heartbeat\n");
@@ -452,25 +387,16 @@ static void console_cmd(char c)
         }
         if (!g_link_ok) {
             g_link_ok = 1;
-            disp_set(DISP_LINK_OK, 0u);
+            disp_set(disp_for_sys_state(g_sys_state), 0u);
         }
         break;
-    case 'l':
-        leds_set(g_leds ^ g_led_bits[LED_GREEN]);
-        printf("[MAX32666] leds=0x%02X\n", (unsigned int)g_leds);
-        break;
-    case 'y': /* 模拟短按（批准） */
-        g_btn_sim_until = g_uptime_ms + 120u;
-        printf("[MAX32666] SIM: short press (approve)\n");
-        break;
-    case 'n': /* 模拟长按（拒绝） */
-        g_btn_sim_until = g_uptime_ms + 1500u;
-        printf("[MAX32666] SIM: long press (deny)\n");
+    case 'e':
+        trigger_estop();
         break;
     case 's':
-        printf("[MAX32666] state=%d link=%d seen=%d appr=%d id=%u leds=0x%02X btn=%d t=%lums\n",
-               g_disp, g_link_ok, g_seen_nano, g_appr_active, (unsigned int)g_appr_id,
-               (unsigned int)g_leds, g_btn_pressed, (unsigned long)g_uptime_ms);
+        printf("[MAX32666] disp=%d sys=%u link=%d seen=%d leds=0x%02X btn=%d estop=%d t=%lums\n",
+               g_disp, (unsigned int)g_sys_state, g_link_ok, g_seen_nano,
+               (unsigned int)g_leds, g_btn_pressed, g_estop_count, (unsigned long)g_uptime_ms);
         break;
     default:
         console_help();
@@ -507,7 +433,9 @@ int main(void)
     if (err != E_NO_ERROR) {
         printf("[MAX32666] UART0 init failed: %d\n", err);
     } else {
-        printf("[MAX32666] UART0 init ok (P0_9 TX / P0_10 RX @115200)\n");
+        /* FTHR VDDIO is 1.8V; switch P0_9/P0_10 to VDDIOH (3.3V) for ESP32-S3 */
+        MXC_GPIO_SetVSSEL(MXC_GPIO0, MXC_GPIO_VSSEL_VDDIOH, MXC_GPIO_PIN_9 | MXC_GPIO_PIN_10);
+        printf("[MAX32666] UART0 init ok (P0_9 TX / P0_10 RX @115200, 3.3V VDDIOH)\n");
     }
 
     if (PB_Init() != E_NO_ERROR) {
@@ -556,16 +484,13 @@ int main(void)
         }
 
         button_tick(now);
-        approval_tick(now);
 
         /* 看门狗：Nano 超过 3 s 没有有效帧 */
         if (g_seen_nano && g_link_ok && (now - g_last_nano_ms) > LINK_TIMEOUT_MS) {
             g_link_ok = 0;
             printf("[MAX32666] link lost (%lums since last frame)\n",
                    (unsigned long)(now - g_last_nano_ms));
-            if (!g_appr_active) {
-                disp_set(DISP_LINK_LOST, 0u);
-            }
+            disp_set(DISP_LINK_LOST, 0u);
         }
 
         disp_tick(now);
@@ -575,9 +500,6 @@ int main(void)
             uint8_t flags = 0;
             if (g_link_ok) {
                 flags |= 0x01u;
-            }
-            if (g_appr_active) {
-                flags |= 0x02u;
             }
             if (g_btn_pressed) {
                 flags |= 0x04u;
@@ -594,9 +516,9 @@ int main(void)
         }
 
         if (now >= next_print) {
-            printf("[MAX32666] t=%lus leds=0x%02X btn=%d link=%d appr=%d\n",
-                   (unsigned long)(now / 1000u), (unsigned int)g_leds, g_btn_pressed, g_link_ok,
-                   g_appr_active);
+            printf("[MAX32666] t=%lus sys=%u leds=0x%02X btn=%d link=%d\n",
+                   (unsigned long)(now / 1000u), (unsigned int)g_sys_state,
+                   (unsigned int)g_leds, g_btn_pressed, g_link_ok);
             next_print = now + PRINT_PERIOD_MS;
         }
 
